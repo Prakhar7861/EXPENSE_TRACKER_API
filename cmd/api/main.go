@@ -9,6 +9,7 @@ import (
 	"github.com/Prakhar7861/expense-api/internal/config"
 	"github.com/Prakhar7861/expense-api/internal/db"
 	"github.com/Prakhar7861/expense-api/internal/handlers"
+	"github.com/Prakhar7861/expense-api/internal/middleware"
 )
 
 func main() {
@@ -29,6 +30,8 @@ func main() {
 		JWTSecret: cfg.JWTSecret,
 	}
 
+	requireAuth := middleware.RequireAuth(cfg.JWTSecret)
+
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /health", func(w http.ResponseWriter, r *http.Request) {
 		if err := pool.Ping(r.Context()); err != nil {
@@ -40,10 +43,23 @@ func main() {
 	})
 	mux.HandleFunc("POST /auth/register", authHandler.Register)
 	mux.HandleFunc("POST /auth/login", authHandler.Login)
+	mux.Handle("GET /me", requireAuth(http.HandlerFunc(authHandler.Me)))
+
+	rlCtx, rlCancel := context.WithCancel(context.Background())
+	defer rlCancel()
+	rl := middleware.NewRateLimiter(rlCtx, 2, 10) // 2 req/s, burst of 10
+
+	handler := middleware.Chain(
+		mux,
+		middleware.RequestID,
+		middleware.Logging,
+		middleware.Recover,
+		rl.Middleware,
+	)
 
 	srv := &http.Server{
 		Addr:         ":" + cfg.Port,
-		Handler:      mux,
+		Handler:      handler,
 		ReadTimeout:  5 * time.Second,
 		WriteTimeout: 10 * time.Second,
 		IdleTimeout:  60 * time.Second,

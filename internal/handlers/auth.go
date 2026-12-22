@@ -8,6 +8,7 @@ import (
 
 	"github.com/Prakhar7861/expense-api/internal/auth"
 	"github.com/Prakhar7861/expense-api/internal/db"
+	"github.com/Prakhar7861/expense-api/internal/middleware"
 )
 
 type AuthHandler struct {
@@ -98,4 +99,24 @@ func (h *AuthHandler) Login(w http.ResponseWriter, r *http.Request) {
 	}
 
 	writeJSON(w, http.StatusOK, map[string]string{"token": token})
+}
+
+func (h *AuthHandler) Me(w http.ResponseWriter, r *http.Request) {
+	userID, ok := middleware.UserIDFromContext(r.Context())
+	if !ok {
+		writeError(w, http.StatusUnauthorized, "unauthorized")
+		return
+	}
+
+	user, err := h.Store.GetUserByID(r.Context(), userID)
+	if errors.Is(err, db.ErrNotFound) {
+		writeError(w, http.StatusUnauthorized, "user not found")
+		return
+	}
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "could not load user")
+		return
+	}
+
+	writeJSON(w, http.StatusOK, user)
 }

@@ -11,7 +11,7 @@ import (
 
 var (
 	ErrInvalidToken = errors.New("invalid or expired token")
-	// Precomputed once so failed logins take the same time whether the email exists or not.
+	// Precomputed once so failed logins take similar time whether the email exists or not.
 	dummyHash, _ = bcrypt.GenerateFromPassword([]byte("dummy-timing-password"), bcrypt.DefaultCost)
 )
 
