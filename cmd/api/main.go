@@ -8,6 +8,7 @@ import (
 
 	"github.com/Prakhar7861/expense-api/internal/config"
 	"github.com/Prakhar7861/expense-api/internal/db"
+	"github.com/Prakhar7861/expense-api/internal/handlers"
 )
 
 func main() {
@@ -22,6 +23,12 @@ func main() {
 	}
 	defer pool.Close()
 
+	store := db.NewStore(pool)
+	authHandler := &handlers.AuthHandler{
+		Store:     store,
+		JWTSecret: cfg.JWTSecret,
+	}
+
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /health", func(w http.ResponseWriter, r *http.Request) {
 		if err := pool.Ping(r.Context()); err != nil {
@@ -31,6 +38,8 @@ func main() {
 		w.Header().Set("Content-Type", "application/json")
 		w.Write([]byte(`{"status":"ok"}`))
 	})
+	mux.HandleFunc("POST /auth/register", authHandler.Register)
+	mux.HandleFunc("POST /auth/login", authHandler.Login)
 
 	srv := &http.Server{
 		Addr:         ":" + cfg.Port,
