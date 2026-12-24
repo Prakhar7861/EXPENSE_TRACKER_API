@@ -29,6 +29,9 @@ func main() {
 		Store:     store,
 		JWTSecret: cfg.JWTSecret,
 	}
+	expenseHandler := &handlers.ExpenseHandler{
+		Store: store,
+	}
 
 	requireAuth := middleware.RequireAuth(cfg.JWTSecret)
 
@@ -45,9 +48,16 @@ func main() {
 	mux.HandleFunc("POST /auth/login", authHandler.Login)
 	mux.Handle("GET /me", requireAuth(http.HandlerFunc(authHandler.Me)))
 
+	mux.Handle("POST /expenses", requireAuth(http.HandlerFunc(expenseHandler.Create)))
+	mux.Handle("GET /expenses", requireAuth(http.HandlerFunc(expenseHandler.List)))
+	mux.Handle("GET /expenses/summary", requireAuth(http.HandlerFunc(expenseHandler.Summary)))
+	mux.Handle("GET /expenses/{id}", requireAuth(http.HandlerFunc(expenseHandler.Get)))
+	mux.Handle("PUT /expenses/{id}", requireAuth(http.HandlerFunc(expenseHandler.Update)))
+	mux.Handle("DELETE /expenses/{id}", requireAuth(http.HandlerFunc(expenseHandler.Delete)))
+
 	rlCtx, rlCancel := context.WithCancel(context.Background())
 	defer rlCancel()
-	rl := middleware.NewRateLimiter(rlCtx, 2, 10) // 2 req/s, burst of 10
+	rl := middleware.NewRateLimiter(rlCtx, 2, 10)
 
 	handler := middleware.Chain(
 		mux,
