@@ -32,8 +32,14 @@ func main() {
 	expenseHandler := &handlers.ExpenseHandler{
 		Store: store,
 	}
+	adminHandler := &handlers.AdminHandler{
+		Store: store,
+	}
 
 	requireAuth := middleware.RequireAuth(cfg.JWTSecret)
+	requireAdmin := func(h http.HandlerFunc) http.Handler {
+		return middleware.Chain(h, requireAuth, middleware.RequireRole("admin"))
+	}
 
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /health", func(w http.ResponseWriter, r *http.Request) {
@@ -54,6 +60,8 @@ func main() {
 	mux.Handle("GET /expenses/{id}", requireAuth(http.HandlerFunc(expenseHandler.Get)))
 	mux.Handle("PUT /expenses/{id}", requireAuth(http.HandlerFunc(expenseHandler.Update)))
 	mux.Handle("DELETE /expenses/{id}", requireAuth(http.HandlerFunc(expenseHandler.Delete)))
+
+	mux.Handle("GET /admin/users", requireAdmin(adminHandler.ListUsers))
 
 	rlCtx, rlCancel := context.WithCancel(context.Background())
 	defer rlCancel()
