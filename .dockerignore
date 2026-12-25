@@ -1,0 +1,8 @@
+.env
+.git
+.gitignore
+bin/
+*.out
+migrations/
+bruno/
+README.md
